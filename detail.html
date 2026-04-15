@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Detail Kartu — PokemonCardHub</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <style>
+    body { font-family: 'Segoe UI', sans-serif; }
+
+    /* Type badge colours */
+    .t-Fire      { background:#fee2e2; color:#b91c1c }
+    .t-Water     { background:#dbeafe; color:#1d4ed8 }
+    .t-Grass     { background:#dcfce7; color:#15803d }
+    .t-Lightning { background:#fef9c3; color:#a16207 }
+    .t-Psychic   { background:#ede9fe; color:#7c3aed }
+    .t-Fighting  { background:#ffedd5; color:#c2410c }
+    .t-Darkness  { background:#1e293b; color:#e2e8f0 }
+    .t-Metal     { background:#e2e8f0; color:#475569 }
+    .t-Dragon    { background:#e0e7ff; color:#3730a3 }
+    .t-Colorless { background:#f1f5f9; color:#64748b }
+    .t-Fairy     { background:#fce7f3; color:#be185d }
+
+    /* Price chart bars */
+    .bar-wrap   { display:flex; align-items:center; gap:10px; margin-bottom:8px; }
+    .bar-label  { width:80px; font-size:.72rem; color:#64748b; text-align:right; flex-shrink:0; }
+    .bar-track  { flex:1; background:#f1f5f9; border-radius:8px; height:22px; overflow:hidden; }
+    .bar-fill   { height:100%; border-radius:8px; display:flex; align-items:center; justify-content:flex-end;
+                  padding-right:7px; font-size:.68rem; font-weight:700; color:#fff; transition:width .7s cubic-bezier(.4,0,.2,1); }
+    .bar-price  { width:80px; font-size:.72rem; color:#1e293b; font-weight:600; flex-shrink:0; }
+
+    /* Card shimmer placeholder */
+    .shimmer { background:linear-gradient(90deg,#f0f0f0 25%,#e0e0e0 50%,#f0f0f0 75%);
+               background-size:200% 100%; animation:shimmer 1.4s infinite; }
+    @keyframes shimmer { 0%{background-position:200% 0} 100%{background-position:-200% 0} }
+
+    /* Card float animation */
+    .card-float { animation: float 3s ease-in-out infinite; }
+    @keyframes float {
+      0%,100% { transform: translateY(0px) rotate(-2deg); }
+      50%      { transform: translateY(-10px) rotate(2deg); }
+    }
+
+    /* Hover badge */
+    .badge-rarity { backdrop-filter: blur(4px); }
+  </style>
+</head>
+<body class="bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 min-h-screen text-white">
+
+<!-- ═══════ HEADER ═══════ -->
+<header class="bg-white/5 backdrop-blur border-b border-white/10 sticky top-0 z-30">
+  <div class="container mx-auto px-4 py-3 flex items-center gap-3">
+    <a href="index.html"
+       class="flex items-center gap-2 text-orange-400 hover:text-orange-300 transition font-semibold text-sm">
+      <i class="fas fa-arrow-left"></i> Kembali
+    </a>
+    <span class="text-white/30">|</span>
+    <h1 class="text-sm font-bold text-white/80">Pokemon<span class="text-orange-400">CardHub</span></h1>
+    <span id="breadcrumb" class="text-white/40 text-sm ml-1"></span>
+  </div>
+</header>
+
+<!-- ═══════ MAIN ═══════ -->
+<main class="container mx-auto px-4 py-8 max-w-5xl">
+
+  <!-- Loading state -->
+  <div id="loading" class="flex flex-col items-center justify-center py-24 gap-4">
+    <div class="w-16 h-16 border-4 border-orange-500/30 border-t-orange-500 rounded-full animate-spin"></div>
+    <p class="text-white/50 text-sm">Memuat detail kartu…</p>
+  </div>
+
+  <!-- Error state -->
+  <div id="errorState" class="hidden text-center py-24">
+    <i class="fas fa-exclamation-triangle text-orange-400 text-5xl mb-4 block"></i>
+    <p class="text-white/70 text-lg font-semibold mb-2">Kartu tidak ditemukan</p>
+    <p class="text-white/40 text-sm mb-6">Data kartu tidak tersedia atau URL tidak valid.</p>
+    <a href="index.html" class="bg-orange-500 hover:bg-orange-600 px-6 py-2 rounded-xl font-semibold transition inline-block">
+      ← Kembali ke Beranda
+    </a>
+  </div>
+
+  <!-- Card detail content -->
+  <div id="content" class="hidden">
+
+    <!-- Top section: card image + info -->
+    <div class="grid md:grid-cols-2 gap-8 mb-8">
+
+      <!-- Card image -->
+      <div class="flex flex-col items-center gap-4">
+        <div class="relative">
+          <div class="absolute inset-0 rounded-2xl blur-2xl opacity-40 scale-90" id="glowBg"></div>
+          <img id="cardImg" src="" alt=""
+            class="relative card-float w-64 md:w-72 rounded-2xl shadow-2xl border-2 border-white/10 object-contain"
+            onerror="this.onerror=null;this.src=getFallbackImg()">
+        </div>
+        <div id="cardNumber" class="text-white/30 text-xs tracking-widest uppercase"></div>
+      </div>
+
+      <!-- Card info -->
+      <div class="flex flex-col gap-4 justify-center">
+        <div>
+          <div id="setName" class="text-orange-400 text-sm font-medium mb-1"></div>
+          <h2 id="cardName" class="text-3xl font-black text-white leading-tight mb-2"></h2>
+          <div id="typeBadges" class="flex flex-wrap gap-2 mb-3"></div>
+          <div id="rarityBadge" class="inline-block mb-3"></div>
+          <div id="hpBadge" class="text-white/50 text-sm"></div>
+        </div>
+
+        <!-- Price box -->
+        <div class="bg-white/5 border border-white/10 rounded-2xl p-5">
+          <p class="text-white/50 text-xs uppercase tracking-wider mb-1">Estimasi Harga Pasar</p>
+          <p id="priceMain" class="text-4xl font-black text-emerald-400 mb-3"></p>
+
+          <div class="grid grid-cols-3 gap-3 text-center">
+            <div class="bg-white/5 rounded-xl p-3">
+              <p class="text-white/40 text-xs mb-1">Rendah</p>
+              <p id="priceLow" class="font-bold text-green-400 text-sm"></p>
+            </div>
+            <div class="bg-orange-500/10 border border-orange-500/30 rounded-xl p-3">
+              <p class="text-white/40 text-xs mb-1">Pasar</p>
+              <p id="priceMid" class="font-bold text-orange-400 text-sm"></p>
+            </div>
+            <div class="bg-white/5 rounded-xl p-3">
+              <p class="text-white/40 text-xs mb-1">Tinggi</p>
+              <p id="priceHigh" class="font-bold text-red-400 text-sm"></p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Action buttons -->
+        <div class="flex flex-col sm:flex-row gap-3">
+          <a id="waBtn" href="#"
+             class="flex-1 bg-green-500 hover:bg-green-600 text-white py-3 px-6 rounded-xl font-bold text-center transition flex items-center justify-center gap-2 shadow-lg shadow-green-900/30">
+            <i class="fab fa-whatsapp text-lg"></i> Hubungi Penjual
+          </a>
+          <button onclick="copyLink()"
+            class="flex-1 bg-white/10 hover:bg-white/20 text-white py-3 px-6 rounded-xl font-bold transition flex items-center justify-center gap-2">
+            <i class="fas fa-share-nodes"></i> Bagikan
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Price chart -->
+    <div class="bg-white/5 border border-white/10 rounded-2xl p-6 mb-6">
+      <h3 class="text-white font-bold text-lg mb-1">
+        <i class="fas fa-chart-bar text-orange-400 mr-2"></i>Tren Harga 6 Bulan
+      </h3>
+      <p class="text-white/40 text-xs mb-5">Nov 2025 – Apr 2026 · estimasi pasar Indonesia</p>
+      <div id="priceChart"></div>
+    </div>
+
+    <!-- Card details table -->
+    <div class="bg-white/5 border border-white/10 rounded-2xl p-6 mb-6">
+      <h3 class="text-white font-bold text-lg mb-4">
+        <i class="fas fa-info-circle text-orange-400 mr-2"></i>Informasi Kartu
+      </h3>
+      <div id="cardDetails" class="grid grid-cols-2 sm:grid-cols-3 gap-4"></div>
+    </div>
+
+    <!-- Disclaimer -->
+    <p class="text-white/20 text-xs text-center">
+      * Harga adalah estimasi pasar Indonesia · Bukan harga resmi · Data gambar dari TCGdex CDN
+    </p>
+
+  </div>
+</main>
+
+<!-- Toast -->
+<div id="toast" class="fixed bottom-5 right-5 bg-green-600 text-white px-5 py-3 rounded-xl shadow-xl hidden z-50 flex items-center gap-2 text-sm">
+  <i class="fas fa-check-circle"></i><span id="toastTxt"></span>
+</div>
+
+<!-- ═══════════════════════════════════════════
+     JAVASCRIPT
+════════════════════════════════════════════ -->
+<script>
+// ── Helpers ───────────────────────────────────
+const TYPE_CSS = {
+  Fire:"t-Fire", Water:"t-Water", Grass:"t-Grass", Lightning:"t-Lightning",
+  Psychic:"t-Psychic", Fighting:"t-Fighting", Darkness:"t-Darkness", Metal:"t-Metal",
+  Dragon:"t-Dragon", Colorless:"t-Colorless", Fairy:"t-Fairy",
+};
+
+const RARITY_COLOR = {
+  "Common":          "#94a3b8",
+  "Uncommon":        "#22c55e",
+  "Rare":            "#3b82f6",
+  "Rare BREAK":      "#f97316",
+  "Rare Holo":       "#8b5cf6",
+  "Rare Holo V MAX": "#ec4899",
+  "Ultra Rare":      "#f59e0b",
+  "Secret Rare":     "#ef4444",
+};
+
+const TYPE_GLOW = {
+  Fire:"#f97316", Water:"#3b82f6", Grass:"#22c55e", Lightning:"#eab308",
+  Psychic:"#a855f7", Fighting:"#f97316", Darkness:"#6366f1", Metal:"#94a3b8",
+  Dragon:"#6366f1", Colorless:"#94a3b8", Fairy:"#ec4899",
+};
+
+const RARITY_RANGE = {
+  "Common":           [2000,     6000],
+  "Uncommon":         [5000,    18000],
+  "Rare":             [18000,   60000],
+  "Rare BREAK":       [35000,  120000],
+  "Rare Holo":        [30000,  200000],
+  "Rare Holo V MAX":  [150000, 700000],
+  "Ultra Rare":       [80000,  500000],
+  "Secret Rare":      [300000,1800000],
+};
+
+function deterministicPrice(seed, min, max) {
+  let h = 5381;
+  for (let i = 0; i < seed.length; i++) h = ((h << 5) + h) ^ seed.charCodeAt(i);
+  return min + (Math.abs(h) % (max - min));
+}
+
+function cardPrice(card) {
+  const r = RARITY_RANGE[card.rarity] || [2000, 8000];
+  return deterministicPrice(card.id, r[0], r[1]);
+}
+
+function priceHistory(basePrice, cardId) {
+  const months = [
+    {label:"Nov '25", key:"nov25"},
+    {label:"Des '25", key:"des25"},
+    {label:"Jan '26", key:"jan26"},
+    {label:"Feb '26", key:"feb26"},
+    {label:"Mar '26", key:"mar26"},
+    {label:"Apr '26", key:"apr26"},
+  ];
+  let v = Math.round(basePrice * 0.65);
+  return months.map((m, i) => {
+    const noise = deterministicPrice(cardId + m.key, -Math.round(v * .05), Math.round(v * .12));
+    v = Math.round(v * (1 + 0.06 + i * 0.01));
+    return { label: m.label, price: v + noise };
+  });
+}
+
+function formatRp(n) {
+  if (n >= 1000000) return "Rp\u202f" + (n / 1000000).toFixed(1) + "jt";
+  if (n >= 1000)    return "Rp\u202f" + Math.round(n / 1000) + "rb";
+  return "Rp\u202f" + n;
+}
+function formatRpFull(n) {
+  return "Rp\u202f" + n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+}
+
+function getFallbackImg() {
+  return "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='245' height='342'%3E%3Crect width='245' height='342' rx='12' fill='%231e293b'/%3E%3Ctext x='50%25' y='48%25' text-anchor='middle' font-size='14' fill='%2394a3b8'%3EGambar%3C/text%3E%3Ctext x='50%25' y='60%25' text-anchor='middle' font-size='14' fill='%2394a3b8'%3Etidak tersedia%3C/text%3E%3C/svg%3E";
+}
+
+// ── Load card from URL params ─────────────────
+function init() {
+  const params = new URLSearchParams(window.location.search);
+  const rawData = params.get("data");
+
+  if (!rawData) {
+    showError();
+    return;
+  }
+
+  let card;
+  try {
+    card = JSON.parse(decodeURIComponent(rawData));
+  } catch (e) {
+    showError();
+    return;
+  }
+
+  renderDetail(card);
+}
+
+function showError() {
+  document.getElementById("loading").classList.add("hidden");
+  document.getElementById("errorState").classList.remove("hidden");
+}
+
+function renderDetail(card) {
+  document.getElementById("loading").classList.add("hidden");
+  document.getElementById("content").classList.remove("hidden");
+
+  const price = cardPrice(card);
+  const history = priceHistory(price, card.id);
+  const rarCol = RARITY_COLOR[card.rarity] || "#94a3b8";
+  const glowCol = TYPE_GLOW[(card.types || [])[0]] || "#f97316";
+
+  // Page title
+  document.title = `${card.name} — PokemonCardHub`;
+
+  // Breadcrumb
+  document.getElementById("breadcrumb").textContent = `/ ${card.name}`;
+
+  // Card image + glow
+  const imgEl = document.getElementById("cardImg");
+  imgEl.src = card.image;
+  imgEl.alt = card.name;
+  document.getElementById("glowBg").style.background = glowCol;
+
+  // Set name
+  document.getElementById("setName").textContent = card.set;
+
+  // Card name
+  document.getElementById("cardName").textContent = card.name;
+
+  // Card number (from ID)
+  const numPart = card.id.split("-").slice(1).join("-");
+  document.getElementById("cardNumber").textContent = `#${numPart}`;
+
+  // Type badges
+  const types = card.types || [];
+  document.getElementById("typeBadges").innerHTML = types
+    .map(t => `<span class="text-sm px-3 py-1 rounded-full font-semibold ${TYPE_CSS[t] || 't-Colorless'}">${t}</span>`)
+    .join("");
+
+  // Rarity badge
+  document.getElementById("rarityBadge").innerHTML =
+    `<span class="text-xs font-bold px-3 py-1 rounded-full text-white" style="background:${rarCol}">${card.rarity}</span>`;
+
+  // HP
+  if (card.hp) {
+    document.getElementById("hpBadge").innerHTML =
+      `<i class="fas fa-heart text-red-400 mr-1"></i>HP <strong class="text-white">${card.hp}</strong>`;
+  }
+
+  // Prices
+  document.getElementById("priceMain").textContent = formatRpFull(price);
+  document.getElementById("priceLow").textContent  = formatRp(Math.round(price * 0.72));
+  document.getElementById("priceMid").textContent  = formatRp(price);
+  document.getElementById("priceHigh").textContent = formatRp(Math.round(price * 1.38));
+
+  // WA button
+  const waMsg = encodeURIComponent(`Halo, saya tertarik membeli kartu Pokémon: ${card.name} (${card.set}). Apakah masih tersedia?`);
+  document.getElementById("waBtn").href = `https://wa.me/6281234567890?text=${waMsg}`;
+
+  // Price chart
+  renderChart(history);
+
+  // Details table
+  const details = [
+    { label: "Set",     value: card.set },
+    { label: "Rarity",  value: card.rarity },
+    { label: "HP",      value: card.hp ? `${card.hp} HP` : "—" },
+    { label: "Type",    value: (card.types || []).join(", ") || "—" },
+    { label: "Card ID", value: card.id },
+    { label: "Sumber",  value: "TCGdex" },
+  ];
+  document.getElementById("cardDetails").innerHTML = details.map(d => `
+    <div class="bg-white/5 rounded-xl p-3">
+      <p class="text-white/40 text-xs uppercase tracking-wider mb-1">${d.label}</p>
+      <p class="text-white font-semibold text-sm">${d.value}</p>
+    </div>`).join("");
+}
+
+// ── Price chart ───────────────────────────────
+function renderChart(history) {
+  const maxP = Math.max(...history.map(h => h.price));
+  const minP = Math.min(...history.map(h => h.price));
+  const barColors = ["#22c55e","#4ade80","#86efac","#fbbf24","#f97316","#ef4444"];
+
+  document.getElementById("priceChart").innerHTML = history.map((h, i) => {
+    const pct = Math.round((h.price / maxP) * 100);
+    const colIdx = Math.min(Math.floor((h.price - minP) / (maxP - minP + 1) * 6), 5);
+    const col = barColors[colIdx];
+    return `
+    <div class="bar-wrap">
+      <div class="bar-label">${h.label}</div>
+      <div class="bar-track">
+        <div class="bar-fill" data-w="${pct}" style="width:0%;background:${col}">
+          ${pct > 30 ? formatRp(h.price) : ""}
+        </div>
+      </div>
+      <div class="bar-price">${pct <= 30 ? formatRp(h.price) : ""}</div>
+    </div>`;
+  }).join("");
+
+  // Animate bars
+  setTimeout(() => {
+    document.querySelectorAll(".bar-fill").forEach(b => {
+      b.style.width = b.dataset.w + "%";
+    });
+  }, 100);
+}
+
+// ── Share / copy link ─────────────────────────
+function copyLink() {
+  navigator.clipboard.writeText(window.location.href).then(() => {
+    showToast("Link berhasil disalin!");
+  }).catch(() => {
+    showToast("Gagal menyalin link.");
+  });
+}
+
+// ── Toast ─────────────────────────────────────
+let tt;
+function showToast(msg) {
+  document.getElementById("toastTxt").textContent = msg;
+  document.getElementById("toast").classList.remove("hidden");
+  clearTimeout(tt);
+  tt = setTimeout(() => document.getElementById("toast").classList.add("hidden"), 2500);
+}
+
+// ── Init ──────────────────────────────────────
+init();
+</script>
+</body>
+</html>
